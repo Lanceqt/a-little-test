@@ -1,21 +1,22 @@
 "use strict";
 
-// The phone's side of the buzzers. The game code is in the link, after the #.
-const PEER_PREFIX = "dungeon-jeopardy-"; // Same prefix as buzzers.js.
-const SILENT_MS = 8000;
+// The phone's side of the buzzers. The room name is in the link, after the #.
+const SILENT_MS = 9000;
 
 const $ = (id) => document.getElementById(id);
-const code = location.hash.slice(1).toUpperCase();
-const SAVE_KEY = `dungeon-buzzer-${code}`;
+const room = location.hash.slice(1).toUpperCase();
+const SAVE_KEY = `dungeon-buzzer-${room}`;
 
 let me = load(); // { id, name, team }
 let game = null; // Latest state from the board.
 let editing = !me.name;
 let ended = false;
 let sentRound = null;
-let peer = null;
-let conn = null;
-let lastHeard = 0;
+let cipher = null;
+let relay = null;
+let relayNumber = 0;
+let lastHeard = 0; // When the board was last heard, or this relay was opened.
+let lastOrder = 0;
 
 function load() {
   try {
@@ -36,59 +37,46 @@ function save() {
 
 /* ---------- Connection ---------- */
 
-function send(message) {
-  if (conn?.open) conn.send(message);
-}
-function join() {
-  if (me.name) send({ type: "join", ...me });
-  else send({ type: "hello" });
+async function send(type, extra = {}) {
+  relay?.send(cipher.toBoard, await cipher.seal({ type, ...me, ...extra }));
 }
 
-// Runs every 2 seconds, and when the phone wakes up. Repairs whatever broke.
-function check() {
+function openRelay() {
+  relay?.close();
+  lastHeard = Date.now();
+  const mine = new Relay(RELAYS[relayNumber % RELAYS.length], cipher.toPhones, (bytes) => relay === mine && receive(bytes), () => {
+    if (relay !== mine) return;
+    if (mine.ready) send("hello");
+    if (!game) render();
+  });
+  relay = mine;
+}
+
+async function receive(bytes) {
+  const message = await cipher.unseal(bytes);
+  if (!message || ended || !(message.order > lastOrder)) return;
+  lastOrder = message.order;
+  lastHeard = Date.now();
+  if (message.type === "end") {
+    ended = true;
+    relay.close();
+  } else {
+    game = message;
+  }
+  render();
+}
+
+function checkIn() {
   if (ended) return;
-  if (!peer || peer.destroyed) {
-    peer = new Peer();
-    peer.on("open", check);
-    peer.on("error", (error) => {
-      if (error.type === "peer-unavailable") $("note").textContent = "Can't find the game yet. Is the board open? Trying again…";
-    });
-  } else if (peer.disconnected) {
-    peer.reconnect();
-  }
-  if (conn && Date.now() - lastHeard < SILENT_MS) {
-    send({ type: "ping" });
-    return;
-  }
-  if (game) {
+  if (Date.now() - lastHeard > SILENT_MS) {
+    // Nothing from the board: try the other relay.
     game = null;
+    relayNumber++;
+    openRelay();
     render();
+  } else {
+    send("here");
   }
-  if (peer.open) connect();
-}
-
-function connect() {
-  conn?.close();
-  const mine = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: "json" });
-  conn = mine;
-  lastHeard = Date.now(); // Allow this attempt the full wait before retrying.
-  mine?.on("open", () => {
-    if (conn === mine) join();
-  });
-  mine?.on("data", (data) => {
-    if (conn !== mine) return;
-    lastHeard = Date.now();
-    if (data.type === "end") {
-      ended = true;
-      peer.destroy();
-    } else {
-      game = data;
-    }
-    render();
-  });
-  mine?.on("close", () => {
-    if (conn === mine) conn = null;
-  });
 }
 
 /* ---------- Screen ---------- */
@@ -116,7 +104,11 @@ function render() {
   const connected = Boolean(game) && !ended;
   $("note").hidden = connected;
   if (ended) $("note").textContent = "This game is over. Ask the host for a new link.";
-  else if (!connected) $("note").textContent = "Connecting to the game…";
+  else if (!connected) {
+    $("note").textContent = relay?.ready
+      ? "Looking for the board. Is the game still open on the host's screen?"
+      : relayNumber > 1 ? "Can't connect. Check this phone's internet. Still trying…" : "Connecting to the game…";
+  }
   $("join").hidden = !connected || !editing;
   $("play").hidden = !connected || editing;
   if (!connected) return;
@@ -145,7 +137,7 @@ function render() {
 function press() {
   if (game?.mode !== "open" || $("buzz").disabled || sentRound === game.round) return;
   sentRound = game.round;
-  send({ type: "buzz", round: game.round });
+  send("buzz", { round: game.round });
   navigator.vibrate?.(40);
   render();
 }
@@ -157,7 +149,7 @@ $("join").onsubmit = (event) => {
   me = { id: me.id, name, team: Number(new FormData(event.target).get("team")) };
   editing = false;
   save();
-  join();
+  send("here");
   render();
   navigator.wakeLock?.request("screen").catch(() => {});
 };
@@ -171,15 +163,26 @@ $("buzz").addEventListener("click", press); // Keyboards and screen readers.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   if (!editing) navigator.wakeLock?.request("screen").catch(() => {});
-  check();
+  if (!relay || ended) return;
+  if (Date.now() - lastHeard > 5000) {
+    lastHeard = Date.now();
+    relay.restart(); // The connection went stale while the phone was asleep.
+  }
 });
 addEventListener("hashchange", () => location.reload());
 
-if (typeof Peer === "undefined") {
-  $("note").textContent = "The connection was blocked. Turn off any ad or script blocker for this page, then refresh.";
-} else if (/^[A-Z2-9]{6}$/.test(code)) {
-  check();
-  setInterval(check, 2000);
+if (!ROOM_PATTERN.test(room)) {
+  $("note").textContent = "This link is incomplete or out of date. Scan the QR code on the board again.";
+} else if (!relayAvailable()) {
+  $("note").textContent = "This browser can't run the buzzer. Open the link in Safari or Chrome.";
 } else {
-  $("note").textContent = "This link is missing its game code. Scan the QR code on the board, or ask the host for the link.";
+  openRoom(room).then((opened) => {
+    cipher = opened;
+    openRelay();
+    setInterval(checkIn, 4000);
+    // Send a buzz again until the board reacts, in case one gets lost.
+    setInterval(() => {
+      if (game?.mode === "open" && sentRound === game.round) send("buzz", { round: game.round });
+    }, 700);
+  });
 }

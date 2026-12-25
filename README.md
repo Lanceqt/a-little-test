@@ -34,7 +34,7 @@ These need the game to be opened from a web address, not from a file.
 2. On a clue, click **Open buzzers** when you want players to race. The first buzz locks everyone else out and starts the timer.
 3. Mark a team wrong and the buzzers open again for the teams that have not missed.
 
-Phones talk directly to the board over WebRTC. The free public PeerJS server introduces them, so everyone needs internet access. Keep the board's window visible.
+Messages travel through free public MQTT relays (HiveMQ, with EMQX as a backup), so players can be on any Wi-Fi or mobile data. Everything is encrypted with a key that is only in the QR code link. The relays are run by other companies and come with no guarantee, so be ready to play with raised hands if both are down.
 
 ## Host answers
 

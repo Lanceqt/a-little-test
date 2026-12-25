@@ -220,7 +220,7 @@ function phoneMode() {
   return buzz.open ? "open" : "closed";
 }
 function syncPhones() {
-  if (!state?.buzzers) return;
+  if (!state?.room) return;
   // Everything here reaches the players' phones, so it must never hold an answer.
   Buzzers.send({
     teams: state.teams,
@@ -234,7 +234,7 @@ function syncPhones() {
   });
 }
 function openBuzzers() {
-  if (!state.buzzers || !["closed", "buzzed"].includes(phoneMode())) return;
+  if (!state.room || !["closed", "buzzed"].includes(phoneMode())) return;
   stopTimer();
   setBuzz(true);
   syncPhones();
@@ -268,15 +268,15 @@ function openInvite() {
     return;
   }
   if (!Buzzers.available()) {
-    problem("The buzzer connection was blocked", "Turn off any ad or script blocker for this page, then refresh. Your game is saved.");
+    problem("This browser can't run the phone buzzers", "Open the game from its https address in Chrome, Edge, Firefox or Safari.");
     return;
   }
-  state.buzzers = true;
+  state.room ??= newRoom(); // Separate from the game code, so the link never leads to the answers.
   save();
-  Buzzers.start(state.session);
+  Buzzers.start(state.room);
   syncPhones();
 
-  const link = new URL(`buzz.html#${state.session}`, location.href).href;
+  const link = new URL(`buzz.html#${state.room}`, location.href).href;
   const qr = qrcode(0, "M");
   qr.addData(link);
   qr.make();
@@ -295,7 +295,7 @@ function openInvite() {
   redrawInvite = () => {
     const players = Buzzers.players();
     status.textContent = !Buzzers.online()
-      ? "Connecting… If this takes a while, check the internet and close any other board tabs."
+      ? "Connecting… If this takes a while, check this computer's internet."
       : players.length ? `${players.length} joined` : "Ready. Waiting for players to join.";
     list.replaceChildren(...state.teams.map((team, i) => el("p", {},
       el("b", { textContent: `${team}: ` }),
@@ -452,7 +452,7 @@ function openQuestion(key, result) {
       ? el("p", { className: "answer", textContent: answer })
       : el("div", { className: "actions" }, button("Start timer", () => startTimer(ANSWER_SECONDS), "big"), button("Reveal answer", reveal, "primary big")));
 
-    const phones = state.buzzers && !result.revealed && !isCrit;
+    const phones = state.room && !result.revealed && !isCrit;
     if (phones) {
       const missed = missedTeams(key).length;
       main.prepend(el("p", { className: `buzz-line ${buzz.winner ? "hit" : ""}`, textContent:
@@ -604,7 +604,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-if (state?.buzzers) Buzzers.start(state.session);
+if (state?.room) Buzzers.start(state.room);
 if (state) setOpen(null);
 render();
 tick();
