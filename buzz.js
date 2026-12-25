@@ -175,7 +175,9 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("hashchange", () => location.reload());
 
-if (/^[A-Z2-9]{6}$/.test(code)) {
+if (typeof Peer === "undefined") {
+  $("note").textContent = "The connection was blocked. Turn off any ad or script blocker for this page, then refresh.";
+} else if (/^[A-Z2-9]{6}$/.test(code)) {
   check();
   setInterval(check, 2000);
 } else {

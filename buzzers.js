@@ -17,6 +17,7 @@ const Buzzers = (() => {
     onBuzz: () => {},
     onChange: () => {},
     newCode: () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => ALPHABET[n % 32]).join(""),
+    available: () => typeof Peer !== "undefined",
     online: () => Boolean(peer?.open),
     players: () => [...links.values()].filter((link) => link.player).map((link) => link.player),
     start,
@@ -25,7 +26,7 @@ const Buzzers = (() => {
   };
 
   function start(newCode) {
-    if (code === newCode) return;
+    if (code === newCode || !api.available()) return;
     code = newCode;
     connect();
     watch = setInterval(check, 3000);

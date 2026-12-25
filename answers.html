@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- When a script or style changes, raise its ?v= number in every page so browsers fetch the new copy. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Host answers</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <header class="top"><h1>Host answers</h1></header>
@@ -13,7 +14,7 @@
   <section id="live" class="room" aria-live="polite"></section>
   <div id="answer-list"></div>
 </main>
-<script src="questions.js"></script>
-<script src="answers.js"></script>
+<script src="questions.js?v=2"></script>
+<script src="answers.js?v=2"></script>
 </body>
 </html>

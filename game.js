@@ -253,10 +253,15 @@ function renderInviteButton() {
 }
 
 function openInvite() {
+  const problem = (title, fix) => show({}, topBar("Phone buzzers"), el("div", { className: "clue-main" },
+    el("p", { className: "clue-text", textContent: title }),
+    el("p", { className: "sub", textContent: fix })));
   if (location.protocol === "file:") {
-    show({}, topBar("Phone buzzers"), el("div", { className: "clue-main" },
-      el("p", { className: "clue-text", textContent: "Phones can't open a file on this computer" }),
-      el("p", { className: "sub", textContent: "Open the game from its web address instead, then come back here." })));
+    problem("Phones can't open a file on this computer", "Open the game from its web address instead, then come back here.");
+    return;
+  }
+  if (!Buzzers.available()) {
+    problem("The buzzer connection was blocked", "Turn off any ad or script blocker for this page, then refresh. Your game is saved.");
     return;
   }
   if (!state.session) {

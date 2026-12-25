@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- When a script or style changes, raise its ?v= number in every page so browsers fetch the new copy. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17629f">
 <title>Dungeon buzzer</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <main id="buzzer">
@@ -23,6 +24,6 @@
   </section>
 </main>
 <script src="vendor/peerjs-1.5.4.min.js"></script>
-<script src="buzz.js"></script>
+<script src="buzz.js?v=2"></script>
 </body>
 </html>
