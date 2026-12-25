@@ -14,7 +14,8 @@ const body = $("dialog-body");
 // Scores are never stored. They are worked out from the marks on each clue,
 // so changing a mark always corrects the score.
 let state = load();
-let timer = null;
+let timer = null; // { sweep, waits } while a countdown runs.
+let codeWait = null; // Set while the game code is showing.
 let keys = {}; // Keyboard shortcuts for the open dialog.
 let buzz = { round: 0, open: false, winner: null };
 let redrawClue = null; // Set while a clue is on screen.
@@ -131,7 +132,7 @@ function render() {
     for (let i = 0; i < 3; i++) addTeamInput();
     return;
   }
-  $("game-code").textContent = `Game code: ${state.session}`;
+  hideCode();
   renderBoard();
   renderScores();
 }
@@ -189,6 +190,19 @@ function renderScores() {
   }));
 }
 
+// The code unlocks every answer and players can see this screen, so it only
+// shows for a moment when the host asks for it.
+function hideCode() {
+  clearTimeout(codeWait);
+  codeWait = null;
+  $("game-code").textContent = "Show game code";
+}
+function toggleCode() {
+  if (codeWait) return hideCode();
+  $("game-code").textContent = `Game code: ${state.session}`;
+  codeWait = setTimeout(hideCode, 15000);
+}
+
 /* ---------- Dialog ---------- */
 
 // Tells the host page (answers.html) which clue is on screen.
@@ -203,7 +217,8 @@ function setOpen(key) {
 
 function setBuzz(open, winner = null) {
   // Each opening is a new round, so a late buzz from an earlier one is ignored.
-  buzz = { round: buzz.round + (open ? 1 : 0), open, winner };
+  // Rounds follow the clock, so they never repeat after the board is refreshed.
+  buzz = { round: open ? Math.max(buzz.round + 1, Date.now()) : buzz.round, open, winner };
   state.buzzed = winner ? `${winner.name} (${state.teams[winner.team]})` : null;
   save();
 }
@@ -261,7 +276,16 @@ function renderInviteButton() {
   $("invite-btn").textContent = count ? `Phone buzzers: ${count}` : "Phone buzzers";
 }
 
-function openInvite() {
+// The QR code maker is only needed here, so it isn't loaded with the page.
+let qrScript = null;
+function loadQr() {
+  qrScript ??= new Promise((resolve, reject) => {
+    document.head.append(el("script", { src: "vendor/qrcode-generator-1.4.4.js", onload: resolve, onerror: reject }));
+  });
+  return qrScript;
+}
+
+async function openInvite() {
   const problem = (title, fix) => show({}, topBar("Phone buzzers"), el("div", { className: "clue-main" },
     el("p", { className: "clue-text", textContent: title }),
     el("p", { className: "sub", textContent: fix })));
@@ -273,9 +297,19 @@ function openInvite() {
     problem("This browser can't run the phone buzzers", "Open the game from its https address in Chrome, Edge, Firefox or Safari.");
     return;
   }
-  state.room ??= newRoom(); // Separate from the game code, so the link never leads to the answers.
+  const game = state;
+  try {
+    // The room is separate from the game code, so the link never leads to the answers.
+    const [made] = await Promise.all([game.room ? null : newRoom(), loadQr()]);
+    if (state !== game || dialog.open) return; // The host moved on while this loaded.
+    if (!game.room) Object.assign(game, made);
+  } catch {
+    qrScript = null;
+    if (state === game && !dialog.open) problem("The phone buzzers didn't load", "Check this computer's internet, then try again.");
+    return;
+  }
   save();
-  Buzzers.start(state.room);
+  Buzzers.start(state.room, state.roomKey);
   syncPhones();
 
   const link = new URL(`buzz.html#${state.room}`, location.href).href;
@@ -332,20 +366,23 @@ function startTimer(seconds) {
   const bar = body.querySelector(".timer");
   bar.classList.remove("done", "low");
   Sounds.startClock(seconds);
-  const end = performance.now() + seconds * 1000;
-  timer = setInterval(() => {
-    const left = Math.max(0, end - performance.now());
-    bar.firstChild.style.transform = `scaleX(${left / (seconds * 1000)})`;
-    bar.classList.toggle("low", left <= (seconds >= 30 ? 10000 : 5000));
-    if (left === 0) {
-      stopTimer();
-      bar.classList.add("done");
-      Sounds.play("timeUp");
-    }
-  }, 50);
+  for (const old of bar.firstChild.getAnimations()) old.cancel();
+  timer = {
+    // The browser animates the bar by itself, which stays smooth on a busy computer.
+    sweep: bar.firstChild.animate({ transform: ["scaleX(1)", "scaleX(0)"] }, { duration: seconds * 1000, fill: "forwards" }),
+    waits: [
+      setTimeout(() => bar.classList.add("low"), (seconds - (seconds >= 30 ? 10 : 5)) * 1000),
+      setTimeout(() => {
+        stopTimer();
+        bar.classList.add("done");
+        Sounds.play("timeUp");
+      }, seconds * 1000),
+    ],
+  };
 }
 function stopTimer() {
-  clearInterval(timer);
+  timer?.waits.forEach(clearTimeout);
+  timer?.sweep.pause();
   timer = null;
   Sounds.stopClock();
 }
@@ -591,6 +628,7 @@ $("final-btn").onclick = () => {
   openFinal();
 };
 $("sound-btn").onclick = toggleSound;
+$("game-code").onclick = toggleCode;
 $("new-btn").onclick = () => {
   if (!confirm("Start a new game? This clears all scores.")) return;
   Buzzers.stop();
@@ -620,7 +658,8 @@ document.addEventListener("keydown", (event) => {
 });
 
 $("sound-btn").textContent = soundLabel();
-if (state?.room) Buzzers.start(state.room);
+if (state?.room && !state.roomKey) delete state.room; // From before signed messages. Players scan a new code.
+if (state?.room) Buzzers.start(state.room, state.roomKey);
 if (state) setOpen(null);
 render();
 tick();

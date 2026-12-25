@@ -41,7 +41,7 @@ These need the game to be opened from a web address, not from a file.
 2. On a clue, click **Open buzzers** when you want players to race. The first buzz locks everyone else out and starts the timer.
 3. Mark a team wrong and the buzzers open again for the teams that have not missed.
 
-Messages travel through free public MQTT relays (HiveMQ, with EMQX as a backup), so players can be on any Wi-Fi or mobile data. Everything is encrypted with a key that is only in the QR code link. The relays are run by other companies and come with no guarantee, so be ready to play with raised hands if both are down.
+Messages travel through free public MQTT relays (HiveMQ, with EMQX as a backup), so players can be on any Wi-Fi or mobile data. Everything is encrypted with a key that is only in the QR code link, and the board signs its messages so a player can't pose as it. The relays are run by other companies and come with no guarantee, so be ready to play with raised hands if both are down.
 
 ## Host answers
 
@@ -49,7 +49,7 @@ Open `answers.html` to see every answer. Keep it off the shared screen.
 
 In the same browser as the board, in its own window, it follows the game: it shows the current clue, its answer, and which teams can still answer.
 
-On a phone or in a different browser, type the game code shown at the top of the board. Then tap a clue on the mini board to see its answer.
+On a phone or in a different browser, click **Show game code** on the board and type the code. It hides again after 15 seconds, because anyone who has it can see every answer, so show it when players aren't looking. Then tap a clue on the mini board to see its answer.
 
 ## Random games
 

@@ -13,6 +13,7 @@ let editing = !me.name;
 let ended = false;
 let sentRound = null;
 let cipher = null;
+let check = null; // Tells real board messages from forged ones.
 let relay = null;
 let relayNumber = 0;
 let lastHeard = 0; // When the board was last heard, or this relay was opened.
@@ -53,7 +54,7 @@ function openRelay() {
 }
 
 async function receive(bytes) {
-  const message = await cipher.unseal(bytes);
+  const message = await check(await cipher.unseal(bytes));
   if (!message || ended || !(message.order > lastOrder)) return;
   lastOrder = message.order;
   lastHeard = Date.now();
@@ -68,8 +69,8 @@ async function receive(bytes) {
 
 function checkIn() {
   if (ended) return;
-  if (Date.now() - lastHeard > SILENT_MS) {
-    // Nothing from the board: try the other relay.
+  if (Date.now() - lastHeard > SILENT_MS || (!game && relay.failed)) {
+    // Nothing from the board, or this relay is blocked: try the other relay.
     game = null;
     relayNumber++;
     openRelay();
@@ -178,6 +179,7 @@ if (!ROOM_PATTERN.test(room)) {
 } else {
   openRoom(room).then((opened) => {
     cipher = opened;
+    check = openChecker(room);
     openRelay();
     setInterval(checkIn, 4000);
     // Send a buzz again until the board reacts, in case one gets lost.

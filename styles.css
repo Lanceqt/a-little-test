@@ -37,7 +37,7 @@ button:focus-visible, input:focus-visible { outline: 4px solid var(--gold); outl
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; padding: 14px 24px 6px; }
 .top h1 { font-size: clamp(1.4rem, 2.6vw, 2.2rem); line-height: 1.1; }
 #countdown { font-variant-numeric: tabular-nums; }
-#game-code { letter-spacing: .02em; }
+#game-code { letter-spacing: .02em; padding: 0; border: 0; text-decoration: underline; }
 #game-actions { margin-left: auto; }
 #game-actions { display: flex; gap: 10px; }
 #final-btn.ready { background: var(--gold); color: var(--ink); }

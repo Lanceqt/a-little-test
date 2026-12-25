@@ -3,11 +3,13 @@
 <head>
 <!-- When a script or style changes, raise its ?v= number in every page so browsers fetch the new copy. -->
 <meta charset="utf-8">
+<!-- connect-src must list the same relays as relay.js. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17629f">
 <title>Dungeon buzzer</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <main id="buzzer">
@@ -23,7 +25,7 @@
     <button id="buzz" type="button" disabled></button>
   </section>
 </main>
-<script src="relay.js?v=6"></script>
-<script src="buzz.js?v=6"></script>
+<script src="relay.js?v=7"></script>
+<script src="buzz.js?v=7"></script>
 </body>
 </html>

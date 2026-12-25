@@ -6,7 +6,8 @@ const Sounds = (() => {
   const MUTE_KEY = "dungeon-jeopardy-muted";
   let audio = null;
   let master = null;
-  let clock = null; // The running timer's own channel, so it can be cut off.
+  let clock = null; // The running timer's own channel and notes, so it can be cut off.
+  let noise = null; // One second of static, shared by every hiss.
   let muted = false;
   try {
     muted = localStorage.getItem(MUTE_KEY) === "1";
@@ -42,21 +43,25 @@ const Sounds = (() => {
   function note(midi, at, length, { type = "triangle", volume = 0.25, slideTo, out = master } = {}) {
     const tone = audio.createOscillator();
     tone.type = type;
+    if (out === clock?.out) clock.tones.push(tone);
     const start = shape(tone, at, length, volume, out);
     tone.frequency.setValueAtTime(pitch(midi), start);
     if (slideTo) tone.frequency.exponentialRampToValueAtTime(pitch(slideTo), start + length);
   }
   function hiss(at, length, { frequency = 1500, volume = 0.3, out = master } = {}) {
-    const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * length), audio.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    if (!noise) {
+      noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
     const source = audio.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = noise;
+    source.loop = true;
     const filter = audio.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.value = frequency;
     source.connect(filter);
-    const gate = { connect: (node) => filter.connect(node), start: (t) => source.start(t), stop: (t) => source.stop(t) };
+    const gate = { connect: (node) => filter.connect(node), start: (t) => source.start(t, Math.random()), stop: (t) => source.stop(t) };
     shape(gate, at, length, volume, out);
   }
   const brass = (midi, at, length, volume = 0.13) => {
@@ -149,7 +154,8 @@ const Sounds = (() => {
     stopClock();
     try {
       ready();
-      const out = clock = audio.createGain();
+      const out = audio.createGain();
+      clock = { out, tones: [] };
       out.connect(master);
       const music = seconds >= 30; // The final boss gets a tune, a clue just ticks.
       const rush = music ? 10 : 5;
@@ -183,7 +189,11 @@ const Sounds = (() => {
     }
   }
   function stopClock() {
-    clock?.disconnect();
+    if (!clock) return;
+    // Silence it, then end every note still lined up. Only disconnecting would
+    // leave hundreds of them waiting in memory.
+    clock.out.gain.value = 0;
+    for (const tone of clock.tones) tone.stop();
     clock = null;
   }
 
