@@ -1,0 +1,458 @@
+"use strict";
+
+const SAVE_KEY = "dungeon-jeopardy";
+const ANSWER_SECONDS = 15;
+const FINAL_SECONDS = 60;
+const MIN_WAGER_CAP = 500; // Teams with less than this can still bet up to it.
+const MAX_TEAMS = 6;
+const DEFAULT_TEAMS = ["The Rogues", "The Wizards", "The Barbarians", "The Bards", "The Clerics", "The Druids"];
+
+const $ = (id) => document.getElementById(id);
+const dialog = $("dialog");
+const body = $("dialog-body");
+
+// Scores are never stored. They are worked out from the marks on each clue,
+// so changing a mark always corrects the score.
+let state = load();
+let timer = null;
+let keys = {}; // Keyboard shortcuts for the open dialog.
+
+/* ---------- Helpers ---------- */
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+function button(text, onclick, className = "") {
+  return el("button", { type: "button", textContent: text, onclick, className });
+}
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVE_KEY));
+  } catch {
+    return null;
+  }
+}
+function save() {
+  try {
+    if (state) localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    else localStorage.removeItem(SAVE_KEY);
+  } catch {
+    // The game still works without saving.
+  }
+}
+const randomInt = (n) => Math.floor(Math.random() * n);
+const gp = (n) => `${n < 0 ? "−" : ""}${Math.abs(n).toLocaleString()} gp`;
+const valueOf = (key) => (Number(key.split("-")[1]) + 1) * 100;
+
+function clueAt(key) {
+  const [c, r] = key.split("-").map(Number);
+  return { category: CATEGORIES[c].name, ...CATEGORIES[c].clues[r] };
+}
+function isPlayed(key) {
+  const result = state.results[key];
+  return Boolean(result && (result.revealed || Object.keys(result.marks).length));
+}
+function boardScore(team, exceptKey) {
+  let total = 0;
+  for (const [key, result] of Object.entries(state.results)) {
+    if (key !== exceptKey) total += (result.marks[team] || 0) * (result.wager ?? valueOf(key));
+  }
+  return total;
+}
+function score(team) {
+  return boardScore(team) + (state.final.marks[team] || 0) * (state.final.wagers[team] || 0);
+}
+const wagerCap = (points) => Math.max(points, MIN_WAGER_CAP);
+function cleanWager(value, cap) {
+  return Math.min(cap, Math.max(0, Math.floor(Number(value) || 0)));
+}
+
+/* ---------- Setup ---------- */
+
+function addTeamInput() {
+  const list = $("team-inputs");
+  const used = [...list.querySelectorAll("input")].map((input) => input.value);
+  const input = el("input", {
+    value: DEFAULT_TEAMS.find((name) => !used.includes(name)) || "",
+    maxLength: 24,
+    required: true,
+  });
+  input.setAttribute("aria-label", "Team name");
+  const row = el("div", { className: "team-row" }, input, button("Remove", () => {
+    row.remove();
+    updateTeamButtons();
+  }));
+  list.append(row);
+  updateTeamButtons();
+}
+function updateTeamButtons() {
+  const rows = $("team-inputs").children;
+  $("add-team").disabled = rows.length >= MAX_TEAMS;
+  for (const row of rows) row.querySelector("button").disabled = rows.length <= 2;
+}
+
+function startGame(names) {
+  // Each team rolls a d20. Ties are rerolled so one team always goes first.
+  const rolls = [];
+  while (rolls.length < names.length) {
+    const roll = 1 + randomInt(20);
+    if (!rolls.includes(roll)) rolls.push(roll);
+  }
+  state = {
+    teams: names,
+    rolls,
+    picks: rolls.indexOf(Math.max(...rolls)),
+    crit: `${randomInt(CATEGORIES.length)}-${2 + randomInt(3)}`, // Hidden in the 300 to 500 rows.
+    results: {},
+    final: { step: "category", wagers: {}, marks: {} },
+  };
+  save();
+  render();
+}
+
+/* ---------- Board ---------- */
+
+function render() {
+  $("setup").hidden = Boolean(state);
+  $("game").hidden = $("game-actions").hidden = !state;
+  if (!state) {
+    $("team-inputs").replaceChildren();
+    for (let i = 0; i < 3; i++) addTeamInput();
+    return;
+  }
+  renderBoard();
+  renderScores();
+}
+
+function renderBoard() {
+  const tiles = CATEGORIES.map((c) => el("div", { className: "category", textContent: c.name }));
+  let left = 0;
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < CATEGORIES.length; c++) {
+      const key = `${c}-${r}`;
+      const played = isPlayed(key);
+      const tile = button(String(valueOf(key)), () => openClue(key), "tile");
+      tile.dataset.key = key;
+      if (r === 0) tile.classList.add("first");
+      if ((c * 2 + r) % 3 === 0 && c < CATEGORIES.length - 1) tile.classList.add("east");
+      if (played) {
+        const winner = Object.entries(state.results[key].marks).find(([, mark]) => mark > 0);
+        tile.classList.add("played");
+        tile.textContent = winner ? state.teams[winner[0]] : "No one";
+      } else {
+        left++;
+      }
+      tile.setAttribute("aria-label", `${CATEGORIES[c].name}, ${valueOf(key)} gp${played ? ", played" : ""}`);
+      tiles.push(tile);
+    }
+  }
+  $("board").replaceChildren(...tiles);
+  $("final-btn").classList.toggle("ready", left === 0);
+
+  const started = Object.keys(state.results).some(isPlayed);
+  $("status").textContent = left === 0
+    ? "Every room is cleared. Time for the final boss."
+    : started
+      ? `${left} ${left === 1 ? "room" : "rooms"} left.`
+      : `Initiative: ${state.teams.map((name, i) => `${name} ${state.rolls[i]}`).join(", ")}. First pick: ${state.teams[state.picks]}.`;
+}
+
+function renderScores() {
+  $("scores").replaceChildren(...state.teams.map((name, i) => {
+    const card = button("", () => {
+      state.picks = i;
+      save();
+      renderScores();
+    }, "score");
+    card.title = "Click to give this team the next pick";
+    card.classList.toggle("picks", state.picks === i);
+    card.append(
+      el("span", { className: "name", textContent: name }),
+      el("span", { className: "gp", textContent: gp(score(i)) }),
+      el("span", { className: "turn", textContent: state.picks === i ? "Picks next" : "" }),
+    );
+    return card;
+  }));
+}
+
+/* ---------- Dialog ---------- */
+
+// Tells the host page (answers.html) which clue is on screen.
+function setOpen(key) {
+  state.open = key;
+  save();
+}
+
+function show(shortcuts, ...children) {
+  keys = shortcuts;
+  body.className = "room";
+  body.replaceChildren(...children);
+  if (!dialog.open) dialog.showModal();
+}
+function topBar(title) {
+  return el("div", { className: "clue-top" }, el("span", { textContent: title }), button("Back to board", () => dialog.close()));
+}
+
+function startTimer(seconds) {
+  stopTimer();
+  const bar = body.querySelector(".timer");
+  bar.classList.remove("done");
+  const end = performance.now() + seconds * 1000;
+  timer = setInterval(() => {
+    const left = Math.max(0, end - performance.now());
+    bar.firstChild.style.transform = `scaleX(${left / (seconds * 1000)})`;
+    if (left === 0) {
+      stopTimer();
+      bar.classList.add("done");
+      buzz();
+    }
+  }, 50);
+}
+function stopTimer() {
+  clearInterval(timer);
+  timer = null;
+}
+function timerBar() {
+  return el("div", { className: "timer" }, el("i"));
+}
+function buzz() {
+  try {
+    const audio = new AudioContext();
+    const tone = audio.createOscillator();
+    const volume = audio.createGain();
+    tone.type = "square";
+    tone.frequency.value = 160;
+    volume.gain.value = 0.12;
+    tone.connect(volume).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.6);
+    tone.onended = () => audio.close();
+  } catch {
+    // The bar also turns red, so sound is optional.
+  }
+}
+
+function markCard(name, current, onMark, extra) {
+  const make = (text, value, className) => {
+    const b = button(text, () => onMark(current === value ? 0 : value), className);
+    b.setAttribute("aria-pressed", current === value);
+    b.setAttribute("aria-label", `${name}: ${text}`);
+    return b;
+  };
+  const card = el("div", { className: "mark" }, el("b", { textContent: name }));
+  if (extra) card.append(extra);
+  card.append(el("div", {}, make("Right", 1, "right"), make("Wrong", -1, "wrong")));
+  return card;
+}
+
+/* ---------- Clues ---------- */
+
+function openClue(key) {
+  setOpen(key);
+  if (key === state.crit && !isPlayed(key)) openCrit(key);
+  else openQuestion(key, state.results[key] || { marks: {} });
+}
+
+function openCrit(key) {
+  const picker = state.picks;
+  const cap = wagerCap(boardScore(picker));
+  const input = el("input", { type: "number", min: 0, max: cap, step: 1, value: valueOf(key), required: true });
+  const form = el("form", { className: "clue-main", onsubmit(event) {
+    event.preventDefault();
+    openQuestion(key, { marks: {}, wager: cleanWager(input.value, cap), team: picker });
+  } });
+  const die = el("div");
+  die.innerHTML = `<svg class="d20" viewBox="0 0 100 100" role="img" aria-label="A d20 showing 20">
+    <g fill="#ffd043" stroke="#0b3558" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M50 3 91 26v48L50 97 9 74V26Z"/><path d="M50 3 22 68h56ZM9 26l13 42M91 26 78 68M9 74l13-6 28 29 28-29 13 6" /></g>
+    <text x="50" y="58" text-anchor="middle" font-size="22" font-weight="700" fill="#0b3558">20</text></svg>`;
+  form.append(
+    die,
+    el("p", { className: "clue-text", textContent: "Natural 20!" }),
+    el("p", { className: "sub", textContent: `Only ${state.teams[picker]} can answer. Wager up to ${gp(cap)}.` }),
+    el("label", { className: "sub" }, "Wager ", input),
+    el("button", { className: "primary big", textContent: "Show the clue" }),
+  );
+  show({}, topBar(clueAt(key).category), form);
+  input.select();
+}
+
+function openQuestion(key, result) {
+  const { category, clue, answer } = clueAt(key);
+  const isCrit = result.wager !== undefined;
+  const players = isCrit ? [result.team] : state.teams.map((_, i) => i);
+
+  const commit = () => {
+    state.results[key] = result;
+    save();
+    renderBoard();
+    renderScores();
+  };
+  const reveal = () => {
+    if (result.revealed) return;
+    stopTimer();
+    result.revealed = true;
+    commit();
+    draw();
+  };
+  const mark = (team, value) => {
+    if (!players.includes(team)) return;
+    if (value) result.marks[team] = value;
+    else delete result.marks[team];
+    if (value > 0) {
+      // Only one team can win a clue, and the winner picks next.
+      for (const other of players) if (other !== team && result.marks[other] > 0) delete result.marks[other];
+      result.revealed = true;
+      state.picks = team;
+    }
+    stopTimer();
+    commit();
+    draw();
+  };
+
+  function draw() {
+    const main = el("div", { className: "clue-main" }, el("p", { className: "clue-text", textContent: clue }));
+    main.append(result.revealed
+      ? el("p", { className: "answer", textContent: answer })
+      : el("div", { className: "actions" }, button("Start timer", () => startTimer(ANSWER_SECONDS), "big"), button("Reveal answer", reveal, "primary big")));
+
+    const shortcuts = { r: reveal };
+    if (!result.revealed) shortcuts.t = () => startTimer(ANSWER_SECONDS);
+    players.forEach((team) => {
+      const toggle = (value) => () => mark(team, result.marks[team] === value ? 0 : value);
+      shortcuts[team + 1] = toggle(1);
+      shortcuts[`shift+${team + 1}`] = toggle(-1);
+    });
+
+    show(
+      shortcuts,
+      topBar(`${category}, ${isCrit ? `wager ${gp(result.wager)}` : gp(valueOf(key))}`),
+      main,
+      ...(result.revealed ? [] : [timerBar()]),
+      el("div", { className: "marks" }, ...players.map((team) =>
+        markCard(state.teams[team], result.marks[team], (value) => mark(team, value)))),
+      el("p", { className: "keys", textContent: "T timer, R reveal, 1 to 6 right, Shift + 1 to 6 wrong, Esc back" }),
+    );
+  }
+  draw();
+}
+
+/* ---------- Final boss ---------- */
+
+function openFinal() {
+  setOpen("final");
+  const final = state.final;
+  const go = (step) => () => {
+    stopTimer();
+    final.step = step;
+    save();
+    openFinal();
+  };
+  const main = el("div", { className: "clue-main" });
+  const top = topBar(`Final boss: ${FINAL.category}`);
+
+  if (final.step === "category") {
+    main.append(
+      el("p", { className: "clue-text", textContent: FINAL.category }),
+      el("p", { className: "sub", textContent: `Write your wager on paper. You can bet everything you have, or up to ${gp(MIN_WAGER_CAP)} if you have less than that.` }),
+      button("Show the clue", go("clue"), "primary big"),
+    );
+    show({}, top, main);
+  } else if (final.step === "clue") {
+    main.append(
+      el("p", { className: "clue-text", textContent: FINAL.clue }),
+      el("p", { className: "sub", textContent: "Write your answer on paper." }),
+      el("div", { className: "actions" }, button("Start timer", () => startTimer(FINAL_SECONDS), "big"), button("Reveal answer", go("answer"), "primary big")),
+    );
+    show({ t: () => startTimer(FINAL_SECONDS), r: go("answer") }, top, main, timerBar());
+  } else if (final.step === "answer") {
+    main.append(
+      el("p", { className: "clue-text", textContent: FINAL.clue }),
+      el("p", { className: "answer", textContent: FINAL.answer }),
+      button("Crown the winner", go("winner"), "primary big"),
+    );
+    const cards = state.teams.map((name, i) => {
+      const cap = wagerCap(boardScore(i));
+      const input = el("input", {
+        type: "number", min: 0, max: cap, value: final.wagers[i] ?? "",
+        oninput() {
+          final.wagers[i] = cleanWager(input.value, cap);
+          save();
+          renderScores();
+        },
+        onchange() { input.value = final.wagers[i] ?? ""; },
+      });
+      return markCard(`${name}, ${gp(boardScore(i))}`, final.marks[i], (value) => {
+        final.marks[i] = value;
+        save();
+        renderScores();
+        openFinal();
+      }, el("label", {}, "Wager", input));
+    });
+    show({}, top, main, el("div", { className: "marks" }, ...cards));
+  } else {
+    const ranked = state.teams.map((name, i) => ({ name, total: score(i) })).sort((a, b) => b.total - a.total);
+    const winners = ranked.filter((t) => t.total === ranked[0].total).map((t) => t.name);
+    main.append(
+      el("p", { className: "clue-text", textContent: winners.length > 1 ? `${winners.join(" and ")} share the hoard!` : `The hoard goes to ${winners[0]}!` }),
+      el("ol", { className: "standings" }, ...ranked.map((t) => el("li", {}, el("span", { textContent: t.name }), el("b", { textContent: gp(t.total) })))),
+      button("Fix the final scores", go("answer")),
+    );
+    show({}, top, main);
+  }
+}
+
+/* ---------- Countdown ---------- */
+
+function tick() {
+  const now = new Date();
+  const year = now.getFullYear();
+  if (now.getMonth() === 0 && now.getDate() === 1) {
+    $("countdown").textContent = `Happy New Year ${year}!`;
+    return;
+  }
+  const seconds = Math.ceil((new Date(year + 1, 0, 1) - now) / 1000);
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor(seconds / 3600) % 24;
+  const m = Math.floor(seconds / 60) % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  $("countdown").textContent = `${year + 1} in ${d ? `${d}d ` : ""}${pad(h)}:${pad(m)}:${pad(seconds % 60)}`;
+}
+
+/* ---------- Events ---------- */
+
+$("add-team").onclick = addTeamInput;
+$("setup-form").onsubmit = (event) => {
+  event.preventDefault();
+  startGame([...$("team-inputs").querySelectorAll("input")].map((input, i) => input.value.trim() || DEFAULT_TEAMS[i]));
+};
+$("final-btn").onclick = openFinal;
+$("new-btn").onclick = () => {
+  if (!confirm("Start a new game? This clears all scores.")) return;
+  state = null;
+  save();
+  render();
+};
+dialog.addEventListener("close", () => {
+  stopTimer();
+  keys = {};
+  setOpen(null);
+  renderBoard();
+  renderScores();
+});
+document.addEventListener("keydown", (event) => {
+  if (!dialog.open || event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.target.matches("input")) return;
+  const digit = /^(?:Digit|Numpad)([1-6])$/.exec(event.code);
+  const action = keys[digit ? `${event.shiftKey ? "shift+" : ""}${digit[1]}` : event.key.toLowerCase()];
+  if (action) {
+    event.preventDefault();
+    action();
+  }
+});
+
+if (state) setOpen(null);
+render();
+tick();
+setInterval(tick, 1000);

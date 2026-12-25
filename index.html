@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon Jeopardy</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <h1>Dungeon Jeopardy</h1>
+  <p id="countdown"></p>
+  <div id="game-actions" hidden>
+    <button id="final-btn" type="button">Final boss</button>
+    <button id="new-btn" type="button">New game</button>
+  </div>
+</header>
+
+<main id="setup" hidden>
+  <form id="setup-form" class="room">
+    <h2>Who enters the dungeon?</h2>
+    <div id="team-inputs"></div>
+    <button id="add-team" type="button">Add a team</button>
+    <button type="submit" class="primary">Roll initiative</button>
+    <a href="answers.html" target="_blank">Open the host answers in a new tab</a>
+  </form>
+</main>
+
+<main id="game" hidden>
+  <p id="status" role="status"></p>
+  <div class="scroller"><div id="board"></div></div>
+  <div id="scores"></div>
+</main>
+
+<dialog id="dialog" aria-label="Clue"><div id="dialog-body"></div></dialog>
+
+<script src="questions.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
