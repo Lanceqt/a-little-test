@@ -5,7 +5,6 @@
 const PEER_PREFIX = "dungeon-jeopardy-"; // Same prefix as buzz.js.
 
 const Buzzers = (() => {
-  const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 letters, no lookalikes.
   const SILENT_MS = 12000; // Phones check in every 2 seconds.
   let peer = null;
   let code = null;
@@ -16,7 +15,6 @@ const Buzzers = (() => {
   const api = {
     onBuzz: () => {},
     onChange: () => {},
-    newCode: () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => ALPHABET[n % 32]).join(""),
     available: () => typeof Peer !== "undefined",
     online: () => Boolean(peer?.open),
     players: () => [...links.values()].filter((link) => link.player).map((link) => link.player),

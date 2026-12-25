@@ -36,7 +36,9 @@ button:focus-visible, input:focus-visible { outline: 4px solid var(--gold); outl
 
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; padding: 14px 24px 6px; }
 .top h1 { font-size: clamp(1.4rem, 2.6vw, 2.2rem); line-height: 1.1; }
-#countdown { margin-right: auto; font-variant-numeric: tabular-nums; }
+#countdown { font-variant-numeric: tabular-nums; }
+#game-code { letter-spacing: .02em; }
+#game-actions { margin-left: auto; }
 #game-actions { display: flex; gap: 10px; }
 #final-btn.ready { background: var(--gold); color: var(--ink); }
 
@@ -103,6 +105,7 @@ dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; paddin
 .clue-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 700; }
 .clue-main { flex: 1; display: grid; align-content: center; justify-items: center; gap: 28px; text-align: center; }
 .clue-text { font-size: clamp(1.7rem, min(4.6vw, 6.6vh), 4.4rem); line-height: 1.18; max-width: 24ch; text-wrap: balance; background: var(--floor); padding: .1em .3em; overflow-wrap: anywhere; }
+.clue-text.long { font-size: clamp(1.4rem, min(3.4vw, 5.2vh), 3.4rem); max-width: 36ch; }
 .sub { font-size: clamp(1.1rem, 1.8vw, 1.6rem); max-width: 46ch; background: var(--floor); padding: .1em .4em; }
 .answer { font-size: clamp(1.5rem, 3.6vw, 3.2rem); line-height: 1.2; font-weight: 700; background: var(--gold); padding: .25em .6em; border: 4px solid var(--ink); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -111,7 +114,7 @@ dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; paddin
 .timer i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
 .timer.done { background: var(--bad); }
 .marks { display: flex; flex-wrap: wrap; gap: 10px; }
-.mark { flex: 1 1 210px; display: grid; gap: 6px; padding: 10px; background: #fff; border: 3px solid var(--ink); }
+.mark { flex: 1 1 165px; display: grid; gap: 6px; padding: 10px; background: #fff; border: 3px solid var(--ink); }
 .mark b { overflow-wrap: anywhere; line-height: 1.2; }
 .mark div { display: flex; gap: 6px; }
 .mark button { flex: 1; padding: .35em; }
@@ -126,6 +129,9 @@ dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; paddin
 .standings li { display: flex; justify-content: space-between; gap: 20px; padding: 8px 14px; background: #fff; border: 2px solid var(--ink); margin-top: -2px; text-align: left; }
 
 /* Host answers */
+#code-form { display: grid; gap: 10px; width: min(560px, 100%); }
+#code-input { text-transform: uppercase; }
+#code-error { color: var(--bad); font-weight: 700; }
 #setup-form a { color: inherit; background: var(--floor); justify-self: center; }
 #host { display: grid; gap: 16px; padding: 8px 24px 24px; }
 #host .room { background-image: none; padding: 16px 20px; }
@@ -182,6 +188,11 @@ dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; paddin
   #host .room { padding: 12px; }
   #setup-form { padding: 20px; }
   .keys { display: none; }
+}
+@media (max-height: 760px) and (min-width: 601px) {
+  #dialog-body { gap: 10px; padding: 14px 20px; }
+  .clue-main { gap: 14px; }
+  .answer { font-size: clamp(1.4rem, 4.6vh, 2.4rem); }
 }
 @media (hover: none) { .keys { display: none; } }
 @media (prefers-reduced-motion: reduce) { .d20 { animation: none; } }

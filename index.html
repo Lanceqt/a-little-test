@@ -6,12 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dungeon Jeopardy</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <header class="top">
   <h1>Dungeon Jeopardy</h1>
   <p id="countdown"></p>
+  <p id="game-code" hidden></p>
   <div id="game-actions" hidden>
     <button id="invite-btn" type="button">Phone buzzers</button>
     <button id="final-btn" type="button">Final boss</button>
@@ -37,10 +38,11 @@
 
 <dialog id="dialog" aria-label="Clue"><div id="dialog-body"></div></dialog>
 
-<script src="questions.js?v=2"></script>
+<script src="questions.js?v=3"></script>
+<script src="deck.js?v=3"></script>
 <script src="vendor/peerjs-1.5.4.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script src="buzzers.js?v=2"></script>
-<script src="game.js?v=2"></script>
+<script src="buzzers.js?v=3"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>

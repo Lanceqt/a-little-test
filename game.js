@@ -32,7 +32,8 @@ function button(text, onclick, className = "") {
 }
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(SAVE_KEY));
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    return saved?.board ? saved : null; // Games saved before random boards can't be resumed.
   } catch {
     return null;
   }
@@ -47,11 +48,12 @@ function save() {
 }
 const randomInt = (n) => Math.floor(Math.random() * n);
 const gp = (n) => `${n < 0 ? "−" : ""}${Math.abs(n).toLocaleString()} gp`;
-const valueOf = (key) => (Number(key.split("-")[1]) + 1) * 100;
+const valueOf = (key) => LEVELS[key.split("-")[1]];
 
 function clueAt(key) {
   const [c, r] = key.split("-").map(Number);
-  return { category: CATEGORIES[c].name, ...CATEGORIES[c].clues[r] };
+  const { name, clues } = state.board.categories[c];
+  return { category: name, ...clues[r] };
 }
 function isPlayed(key) {
   const result = state.results[key];
@@ -103,11 +105,14 @@ function startGame(names) {
     const roll = 1 + randomInt(20);
     if (!rolls.includes(roll)) rolls.push(roll);
   }
+  const { code, board } = dealFreshGame();
   state = {
+    session: code,
+    board, // Kept with the game, so editing questions.js never changes one in progress.
     teams: names,
     rolls,
     picks: rolls.indexOf(Math.max(...rolls)),
-    crit: `${randomInt(CATEGORIES.length)}-${2 + randomInt(3)}`, // Hidden in the 300 to 500 rows.
+    crit: `${randomInt(board.categories.length)}-${2 + randomInt(3)}`, // Hidden in the 300 to 500 rows.
     results: {},
     final: { step: "category", wagers: {}, marks: {} },
   };
@@ -119,27 +124,29 @@ function startGame(names) {
 
 function render() {
   $("setup").hidden = Boolean(state);
-  $("game").hidden = $("game-actions").hidden = !state;
+  $("game").hidden = $("game-actions").hidden = $("game-code").hidden = !state;
   if (!state) {
     $("team-inputs").replaceChildren();
     for (let i = 0; i < 3; i++) addTeamInput();
     return;
   }
+  $("game-code").textContent = `Game code: ${state.session}`;
   renderBoard();
   renderScores();
 }
 
 function renderBoard() {
-  const tiles = CATEGORIES.map((c) => el("div", { className: "category", textContent: c.name }));
+  const { categories } = state.board;
+  const tiles = categories.map((c) => el("div", { className: "category", textContent: c.name }));
   let left = 0;
-  for (let r = 0; r < 5; r++) {
-    for (let c = 0; c < CATEGORIES.length; c++) {
+  for (let r = 0; r < LEVELS.length; r++) {
+    for (let c = 0; c < categories.length; c++) {
       const key = `${c}-${r}`;
       const played = isPlayed(key);
       const tile = button(String(valueOf(key)), () => openClue(key), "tile");
       tile.dataset.key = key;
       if (r === 0) tile.classList.add("first");
-      if ((c * 2 + r) % 3 === 0 && c < CATEGORIES.length - 1) tile.classList.add("east");
+      if ((c * 2 + r) % 3 === 0 && c < categories.length - 1) tile.classList.add("east");
       if (played) {
         const winner = Object.entries(state.results[key].marks).find(([, mark]) => mark > 0);
         tile.classList.add("played");
@@ -147,7 +154,7 @@ function renderBoard() {
       } else {
         left++;
       }
-      tile.setAttribute("aria-label", `${CATEGORIES[c].name}, ${valueOf(key)} gp${played ? ", played" : ""}`);
+      tile.setAttribute("aria-label", `${categories[c].name}, ${valueOf(key)} gp${played ? ", played" : ""}`);
       tiles.push(tile);
     }
   }
@@ -213,7 +220,7 @@ function phoneMode() {
   return buzz.open ? "open" : "closed";
 }
 function syncPhones() {
-  if (!state?.session) return;
+  if (!state?.buzzers) return;
   // Everything here reaches the players' phones, so it must never hold an answer.
   Buzzers.send({
     teams: state.teams,
@@ -227,7 +234,7 @@ function syncPhones() {
   });
 }
 function openBuzzers() {
-  if (!state.session || !["closed", "buzzed"].includes(phoneMode())) return;
+  if (!state.buzzers || !["closed", "buzzed"].includes(phoneMode())) return;
   stopTimer();
   setBuzz(true);
   syncPhones();
@@ -264,10 +271,8 @@ function openInvite() {
     problem("The buzzer connection was blocked", "Turn off any ad or script blocker for this page, then refresh. Your game is saved.");
     return;
   }
-  if (!state.session) {
-    state.session = Buzzers.newCode();
-    save();
-  }
+  state.buzzers = true;
+  save();
   Buzzers.start(state.session);
   syncPhones();
 
@@ -366,6 +371,10 @@ function markCard(name, current, onMark, extra) {
 
 /* ---------- Clues ---------- */
 
+function clueText(text) {
+  return el("p", { className: `clue-text ${text.length > 80 ? "long" : ""}`, textContent: text });
+}
+
 function openClue(key) {
   setOpen(key);
   if (key === state.crit && !isPlayed(key)) openCrit(key);
@@ -438,12 +447,12 @@ function openQuestion(key, result) {
   };
 
   function draw() {
-    const main = el("div", { className: "clue-main" }, el("p", { className: "clue-text", textContent: clue }));
+    const main = el("div", { className: "clue-main" }, clueText(clue));
     main.append(result.revealed
       ? el("p", { className: "answer", textContent: answer })
       : el("div", { className: "actions" }, button("Start timer", () => startTimer(ANSWER_SECONDS), "big"), button("Reveal answer", reveal, "primary big")));
 
-    const phones = state.session && !result.revealed && !isCrit;
+    const phones = state.buzzers && !result.revealed && !isCrit;
     if (phones) {
       const missed = missedTeams(key).length;
       main.prepend(el("p", { className: `buzz-line ${buzz.winner ? "hit" : ""}`, textContent:
@@ -482,6 +491,7 @@ function openQuestion(key, result) {
 function openFinal() {
   setOpen("final");
   const final = state.final;
+  const boss = state.board.final;
   const go = (step) => () => {
     stopTimer();
     final.step = step;
@@ -489,26 +499,26 @@ function openFinal() {
     openFinal();
   };
   const main = el("div", { className: "clue-main" });
-  const top = topBar(`Final boss: ${FINAL.category}`);
+  const top = topBar(`Final boss: ${boss.category}`);
 
   if (final.step === "category") {
     main.append(
-      el("p", { className: "clue-text", textContent: FINAL.category }),
+      el("p", { className: "clue-text", textContent: boss.category }),
       el("p", { className: "sub", textContent: `Write your wager on paper. You can bet everything you have, or up to ${gp(MIN_WAGER_CAP)} if you have less than that.` }),
       button("Show the clue", go("clue"), "primary big"),
     );
     show({}, top, main);
   } else if (final.step === "clue") {
     main.append(
-      el("p", { className: "clue-text", textContent: FINAL.clue }),
+      clueText(boss.clue),
       el("p", { className: "sub", textContent: "Write your answer on paper." }),
       el("div", { className: "actions" }, button("Start timer", () => startTimer(FINAL_SECONDS), "big"), button("Reveal answer", go("answer"), "primary big")),
     );
     show({ t: () => startTimer(FINAL_SECONDS), r: go("answer") }, top, main, timerBar());
   } else if (final.step === "answer") {
     main.append(
-      el("p", { className: "clue-text", textContent: FINAL.clue }),
-      el("p", { className: "answer", textContent: FINAL.answer }),
+      clueText(boss.clue),
+      el("p", { className: "answer", textContent: boss.answer }),
       button("Crown the winner", go("winner"), "primary big"),
     );
     const cards = state.teams.map((name, i) => {
@@ -594,7 +604,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-if (state?.session) Buzzers.start(state.session);
+if (state?.buzzers) Buzzers.start(state.session);
 if (state) setOpen(null);
 render();
 tick();

@@ -6,15 +6,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Host answers</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
-<header class="top"><h1>Host answers</h1></header>
+<header class="top">
+  <h1>Host answers</h1>
+  <p id="code-bar" hidden>Game code: <b id="code"></b> <button id="change-code" type="button">Change</button></p>
+</header>
 <main id="host">
+  <form id="code-form" class="room" hidden>
+    <label for="code-input">Type the game code from the top of the board</label>
+    <div class="team-row">
+      <input id="code-input" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="primary">Show answers</button>
+    </div>
+    <p id="code-error" role="alert"></p>
+  </form>
   <section id="live" class="room" aria-live="polite"></section>
   <div id="answer-list"></div>
 </main>
-<script src="questions.js?v=2"></script>
-<script src="answers.js?v=2"></script>
+<script src="questions.js?v=3"></script>
+<script src="deck.js?v=3"></script>
+<script src="answers.js?v=3"></script>
 </body>
 </html>

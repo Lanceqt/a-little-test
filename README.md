@@ -42,8 +42,14 @@ Open `answers.html` to see every answer. Keep it off the shared screen.
 
 In the same browser as the board, in its own window, it follows the game: it shows the current clue, its answer, and which teams can still answer.
 
-On a phone or in a different browser it can't follow the game. Tap the clue on the mini board to see its answer.
+On a phone or in a different browser, type the game code shown at the top of the board. Then tap a clue on the mini board to see its answer.
+
+## Random games
+
+Every new game deals a random board from `questions.js`: four D&D categories, one New Year's category and one general fantasy category. Each clue is picked at random for its value, and so is the final boss. The browser remembers what it has dealt and favors whatever has come up least.
 
 ## Change the questions
 
-Edit `questions.js`.
+Edit `questions.js`, then check it with `node tools/check-questions.js`. A game in progress keeps the questions it started with.
+
+The host answers page on another device deals from its own copy of the questions, so refresh both pages after publishing a change and before starting a game.
