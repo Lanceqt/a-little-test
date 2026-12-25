@@ -144,6 +144,39 @@ dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; paddin
 .host-row.done { opacity: .55; }
 .host-row.open { background: var(--gold); opacity: 1; }
 
+/* Phone buzzers */
+.buzz-line { font-size: 1.4rem; font-weight: 700; background: var(--floor); padding: 0 .4em; }
+.buzz-line.hit { font-size: clamp(1.6rem, 3vw, 2.6rem); background: var(--ink); color: var(--gold); padding: .15em .6em; }
+.invite { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px 48px; }
+.invite > div:last-child { flex: 0 1 460px; display: grid; gap: 14px; justify-items: start; background: var(--floor); }
+.invite h2 { font-size: 2.2rem; }
+.invite a { color: inherit; overflow-wrap: anywhere; }
+.invite .sub { padding: 0; }
+.qr { width: min(56vh, 100%, 480px); border: 4px solid var(--ink); background: #fff; }
+.qr svg { display: block; width: 100%; height: auto; }
+
+#buzzer { flex: 1; display: flex; flex-direction: column; padding: 16px; }
+#note { margin: auto; font-size: 1.4rem; text-align: center; max-width: 24ch; }
+#join { margin: auto; width: min(440px, 100%); padding: 20px; display: grid; gap: 18px; }
+#join h1 { font-size: 1.9rem; }
+#join > label { display: grid; gap: 4px; }
+#join fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+#teams { display: grid; gap: 8px; }
+#teams label { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 2px solid var(--ink); overflow-wrap: anywhere; }
+#teams label:has(:checked) { background: var(--gold); }
+#teams input { width: 22px; height: 22px; accent-color: var(--ink); flex: none; }
+#play { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+#who { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#me { min-width: 0; overflow-wrap: anywhere; }
+#buzz {
+  flex: 1; width: 100%; padding: 16px; border: 6px solid var(--ink);
+  background: var(--rock-deep); color: #fff; opacity: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  font-size: clamp(1.8rem, 9vw, 3rem); font-weight: 700; line-height: 1.15;
+}
+#buzz.live { background: var(--gold); color: var(--ink); font-size: clamp(4rem, 26vw, 9rem); }
+#buzz.live:active, #buzz.sent { background: #fff; color: var(--ink); }
+#buzz.won { background: var(--good); }
+
 @media (max-width: 600px) {
   .top, #game, #host { padding-left: 16px; padding-right: 16px; }
   #host .room { padding: 12px; }

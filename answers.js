@@ -72,6 +72,7 @@ function passText(game, key) {
   const marks = game.results[key]?.marks || {};
   const winner = game.teams.find((_, i) => marks[i] > 0);
   if (winner) return `${winner} got it.`;
+  if (game.buzzed) return `${game.buzzed} buzzed first.`;
   if (game.results[key]?.revealed) return "The answer is showing on the board.";
   const canAnswer = game.teams.filter((_, i) => !marks[i]);
   return canAnswer.length ? `Can still answer: ${canAnswer.join(", ")}` : "Everyone has missed it. Reveal the answer.";

@@ -16,6 +16,9 @@ const body = $("dialog-body");
 let state = load();
 let timer = null;
 let keys = {}; // Keyboard shortcuts for the open dialog.
+let buzz = { round: 0, open: false, winner: null };
+let redrawClue = null; // Set while a clue is on screen.
+let redrawInvite = null; // Set while the invite screen is open.
 
 /* ---------- Helpers ---------- */
 
@@ -164,6 +167,7 @@ function renderScores() {
     const card = button("", () => {
       state.picks = i;
       save();
+      syncPhones();
       renderScores();
     }, "score");
     card.title = "Click to give this team the next pick";
@@ -181,8 +185,116 @@ function renderScores() {
 
 // Tells the host page (answers.html) which clue is on screen.
 function setOpen(key) {
+  if (state.open !== key) setBuzz(false);
   state.open = key;
   save();
+  syncPhones();
+}
+
+/* ---------- Phone buzzers ---------- */
+
+function setBuzz(open, winner = null) {
+  // Each opening is a new round, so a late buzz from an earlier one is ignored.
+  buzz = { round: buzz.round + (open ? 1 : 0), open, winner };
+  state.buzzed = winner ? `${winner.name} (${state.teams[winner.team]})` : null;
+  save();
+}
+function missedTeams(key) {
+  const marks = state.results[key]?.marks || {};
+  return state.teams.map((_, i) => i).filter((i) => marks[i] < 0);
+}
+function phoneMode() {
+  const key = state.open;
+  if (!key) return "idle";
+  if (key === "final") return "final";
+  if (state.results[key]?.revealed) return "done";
+  if (key === state.crit) return "solo";
+  if (buzz.winner) return "buzzed";
+  return buzz.open ? "open" : "closed";
+}
+function syncPhones() {
+  if (!state?.session) return;
+  // Everything here reaches the players' phones, so it must never hold an answer.
+  Buzzers.send({
+    teams: state.teams,
+    scores: state.teams.map((_, i) => score(i)),
+    picks: state.picks,
+    mode: phoneMode(),
+    round: buzz.round,
+    winner: buzz.winner,
+    missed: missedTeams(state.open),
+    solo: phoneMode() === "solo" ? state.picks : null,
+  });
+}
+function openBuzzers() {
+  if (!state.session || !["closed", "buzzed"].includes(phoneMode())) return;
+  stopTimer();
+  setBuzz(true);
+  syncPhones();
+  redrawClue?.();
+}
+
+Buzzers.onBuzz = (player, round) => {
+  if (phoneMode() !== "open" || round !== buzz.round || missedTeams(state.open).includes(player.team)) return;
+  setBuzz(false, player);
+  syncPhones();
+  playTone(660, 0.25);
+  redrawClue?.();
+  startTimer(ANSWER_SECONDS);
+};
+Buzzers.onChange = () => {
+  renderInviteButton();
+  redrawInvite?.();
+};
+
+function renderInviteButton() {
+  const count = Buzzers.players().length;
+  $("invite-btn").textContent = count ? `Phone buzzers: ${count}` : "Phone buzzers";
+}
+
+function openInvite() {
+  if (location.protocol === "file:") {
+    show({}, topBar("Phone buzzers"), el("div", { className: "clue-main" },
+      el("p", { className: "clue-text", textContent: "Phones can't open a file on this computer" }),
+      el("p", { className: "sub", textContent: "Open the game from its web address instead, then come back here." })));
+    return;
+  }
+  if (!state.session) {
+    state.session = Buzzers.newCode();
+    save();
+  }
+  Buzzers.start(state.session);
+  syncPhones();
+
+  const link = new URL(`buzz.html#${state.session}`, location.href).href;
+  const qr = qrcode(0, "M");
+  qr.addData(link);
+  qr.make();
+  const image = el("div", { className: "qr" });
+  image.innerHTML = qr.createSvgTag({ scalable: true, margin: 4 });
+  const copy = button("Copy link", async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Select the link to copy it";
+    }
+  });
+  const status = el("p", { className: "sub" });
+  const list = el("div", { className: "joined" });
+  redrawInvite = () => {
+    const players = Buzzers.players();
+    status.textContent = !Buzzers.online()
+      ? "Connecting… If this takes a while, check the internet and close any other board tabs."
+      : players.length ? `${players.length} joined` : "Ready. Waiting for players to join.";
+    list.replaceChildren(...state.teams.map((team, i) => el("p", {},
+      el("b", { textContent: `${team}: ` }),
+      players.filter((p) => p.team === i).map((p) => p.name).join(", ") || "no one yet")));
+  };
+  redrawInvite();
+  show({}, topBar("Phone buzzers"), el("div", { className: "invite" }, image, el("div", {},
+    el("h2", { textContent: "Scan to join" }),
+    el("a", { href: link, target: "_blank", textContent: link }), copy, status, list)));
 }
 
 function show(shortcuts, ...children) {
@@ -206,7 +318,7 @@ function startTimer(seconds) {
     if (left === 0) {
       stopTimer();
       bar.classList.add("done");
-      buzz();
+      playTone(160, 0.6);
     }
   }, 50);
 }
@@ -217,20 +329,20 @@ function stopTimer() {
 function timerBar() {
   return el("div", { className: "timer" }, el("i"));
 }
-function buzz() {
+function playTone(frequency, seconds) {
   try {
     const audio = new AudioContext();
     const tone = audio.createOscillator();
     const volume = audio.createGain();
     tone.type = "square";
-    tone.frequency.value = 160;
+    tone.frequency.value = frequency;
     volume.gain.value = 0.12;
     tone.connect(volume).connect(audio.destination);
     tone.start();
-    tone.stop(audio.currentTime + 0.6);
+    tone.stop(audio.currentTime + seconds);
     tone.onended = () => audio.close();
   } catch {
-    // The bar also turns red, so sound is optional.
+    // The screen shows the same thing, so sound is optional.
   }
 }
 
@@ -289,11 +401,13 @@ function openQuestion(key, result) {
     save();
     renderBoard();
     renderScores();
+    syncPhones();
   };
   const reveal = () => {
     if (result.revealed) return;
     stopTimer();
     result.revealed = true;
+    setBuzz(false);
     commit();
     draw();
   };
@@ -306,8 +420,14 @@ function openQuestion(key, result) {
       for (const other of players) if (other !== team && result.marks[other] > 0) delete result.marks[other];
       result.revealed = true;
       state.picks = team;
+      setBuzz(false);
     }
     stopTimer();
+    if (value < 0 && !result.revealed && !isCrit) {
+      // A miss passes the clue on: buzzers open for every team still in.
+      state.results[key] = result;
+      setBuzz(missedTeams(key).length < players.length);
+    }
     commit();
     draw();
   };
@@ -318,7 +438,19 @@ function openQuestion(key, result) {
       ? el("p", { className: "answer", textContent: answer })
       : el("div", { className: "actions" }, button("Start timer", () => startTimer(ANSWER_SECONDS), "big"), button("Reveal answer", reveal, "primary big")));
 
-    const shortcuts = { r: reveal };
+    const phones = state.session && !result.revealed && !isCrit;
+    if (phones) {
+      const missed = missedTeams(key).length;
+      main.prepend(el("p", { className: `buzz-line ${buzz.winner ? "hit" : ""}`, textContent:
+        buzz.winner ? `${state.buzzed} buzzed first!`
+          : buzz.open ? "Buzzers are open"
+            : missed === players.length ? "Every team has missed" : "Buzzers are closed" }));
+      if (!buzz.open && missed < players.length) {
+        main.querySelector(".actions").prepend(button(buzz.winner ? "Reopen buzzers" : "Open buzzers", openBuzzers, "big"));
+      }
+    }
+
+    const shortcuts = { r: reveal, b: openBuzzers };
     if (!result.revealed) shortcuts.t = () => startTimer(ANSWER_SECONDS);
     players.forEach((team) => {
       const toggle = (value) => () => mark(team, result.marks[team] === value ? 0 : value);
@@ -333,9 +465,10 @@ function openQuestion(key, result) {
       ...(result.revealed ? [] : [timerBar()]),
       el("div", { className: "marks" }, ...players.map((team) =>
         markCard(state.teams[team], result.marks[team], (value) => mark(team, value)))),
-      el("p", { className: "keys", textContent: "T timer, R reveal, 1 to 6 right, Shift + 1 to 6 wrong, Esc back" }),
+      el("p", { className: "keys", textContent: `${phones ? "B buzzers, " : ""}T timer, R reveal, 1 to 6 right, Shift + 1 to 6 wrong, Esc back` }),
     );
   }
+  redrawClue = draw;
   draw();
 }
 
@@ -428,9 +561,12 @@ $("setup-form").onsubmit = (event) => {
   event.preventDefault();
   startGame([...$("team-inputs").querySelectorAll("input")].map((input, i) => input.value.trim() || DEFAULT_TEAMS[i]));
 };
+$("invite-btn").onclick = openInvite;
 $("final-btn").onclick = openFinal;
 $("new-btn").onclick = () => {
   if (!confirm("Start a new game? This clears all scores.")) return;
+  Buzzers.stop();
+  renderInviteButton();
   state = null;
   save();
   render();
@@ -438,6 +574,7 @@ $("new-btn").onclick = () => {
 dialog.addEventListener("close", () => {
   stopTimer();
   keys = {};
+  redrawClue = redrawInvite = null;
   setOpen(null);
   renderBoard();
   renderScores();
@@ -452,6 +589,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+if (state?.session) Buzzers.start(state.session);
 if (state) setOpen(null);
 render();
 tick();

@@ -12,6 +12,7 @@
   <h1>Dungeon Jeopardy</h1>
   <p id="countdown"></p>
   <div id="game-actions" hidden>
+    <button id="invite-btn" type="button">Phone buzzers</button>
     <button id="final-btn" type="button">Final boss</button>
     <button id="new-btn" type="button">New game</button>
   </div>
@@ -36,6 +37,9 @@
 <dialog id="dialog" aria-label="Clue"><div id="dialog-body"></div></dialog>
 
 <script src="questions.js"></script>
+<script src="vendor/peerjs-1.5.4.min.js"></script>
+<script src="vendor/qrcode-generator-1.4.4.js"></script>
+<script src="buzzers.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

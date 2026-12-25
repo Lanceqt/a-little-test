@@ -2,7 +2,7 @@
 
 # Dungeon Jeopardy
 
-A Dungeons & Dragons Jeopardy board for New Year's Eve. It is plain HTML, CSS and JavaScript with no build step, and it works offline.
+A Dungeons & Dragons Jeopardy board for New Year's Eve. It is plain HTML, CSS and JavaScript with no build step, and it works offline apart from the phone buzzers.
 
 ## Play
 
@@ -19,11 +19,22 @@ Progress is saved in the browser, so refreshing is safe.
 
 | Key | Action |
 | --- | --- |
+| B | Open the phone buzzers |
 | T | Start the timer |
 | R | Reveal the answer |
 | 1 to 6 | Mark that team right |
 | Shift + 1 to 6 | Mark that team wrong |
 | Esc | Back to the board |
+
+## Phone buzzers
+
+These need the game to be opened from a web address, not from a file.
+
+1. Start a game and click **Phone buzzers**. Players scan the QR code or open the link, then pick a name and team. Each game gets its own link.
+2. On a clue, click **Open buzzers** when you want players to race. The first buzz locks everyone else out and starts the timer.
+3. Mark a team wrong and the buzzers open again for the teams that have not missed.
+
+Phones talk directly to the board over WebRTC. The free public PeerJS server introduces them, so everyone needs internet access. Keep the board's window visible.
 
 ## Host answers
 

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17629f">
+<title>Dungeon buzzer</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="buzzer">
+  <p id="note" role="status">Connecting to the game…</p>
+  <form id="join" class="room" hidden>
+    <h1>Join the game</h1>
+    <label>Your name <input id="name" maxlength="20" required autocomplete="nickname"></label>
+    <fieldset><legend>Your team</legend><div id="teams"></div></fieldset>
+    <button class="primary">Join</button>
+  </form>
+  <section id="play" hidden>
+    <div id="who"><span id="me"></span><button id="change" type="button">Change</button></div>
+    <button id="buzz" type="button" disabled></button>
+  </section>
+</main>
+<script src="vendor/peerjs-1.5.4.min.js"></script>
+<script src="buzz.js"></script>
+</body>
+</html>
