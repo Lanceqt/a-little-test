@@ -2,7 +2,7 @@
 
 // Deals a random game from questions.js. The game code decides the whole deal,
 // so any device with the same code gets the same categories, clues and final.
-const COLUMNS = { dnd: 4, newyear: 1, fantasy: 1 }; // Categories per group on each board.
+const COLUMNS = 6; // Categories on each board.
 const LEVELS = [100, 200, 300, 400, 500];
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 letters, no lookalikes.
 const HISTORY_KEY = "dungeon-jeopardy-history";
@@ -47,10 +47,8 @@ function dealGame(code) {
     }
     return copy;
   };
-  const chosen = Object.entries(COLUMNS).flatMap(([group, count]) =>
-    shuffle(CATEGORIES.filter((category) => category.group === group)).slice(0, count));
   return {
-    categories: shuffle(chosen).map(({ name, clues }) => ({ name, clues: LEVELS.map((level) => pick(clues[level])) })),
+    categories: shuffle(CATEGORIES).slice(0, COLUMNS).map(({ name, clues }) => ({ name, clues: LEVELS.map((level) => pick(clues[level])) })),
     final: pick(FINALS),
   };
 }

@@ -6,7 +6,7 @@ const vm = require("vm");
 const source = fs.readFileSync(path.join(__dirname, "..", "questions.js"), "utf8");
 const { CATEGORIES, FINALS } = vm.runInNewContext(`${source}\n;({ CATEGORIES, FINALS })`);
 
-const MIN_CATEGORIES = { dnd: 18, newyear: 4, fantasy: 8 };
+const MIN_CATEGORIES = 18;
 const LEVELS = [100, 200, 300, 400, 500];
 const problems = [];
 const seenAnswers = new Map();
@@ -28,13 +28,9 @@ function checkClue(where, { clue, answer } = {}, maxLength) {
   seenAnswers.set(key, where);
 }
 
-for (const [group, min] of Object.entries(MIN_CATEGORIES)) {
-  const count = CATEGORIES.filter((c) => c.group === group).length;
-  if (count < min) problems.push(`group "${group}" has ${count} categories, needs ${min}`);
-}
+if (CATEGORIES.length < MIN_CATEGORIES) problems.push(`only ${CATEGORIES.length} categories, needs ${MIN_CATEGORIES}`);
 for (const category of CATEGORIES) {
-  const { name, group, clues } = category;
-  if (!(group in MIN_CATEGORIES)) problems.push(`${name}: unknown group "${group}"`);
+  const { name, clues } = category;
   if (name.length > 20) problems.push(`${name}: name is over 20 characters`);
   if (seenNames.has(name)) problems.push(`${name}: duplicate name`);
   seenNames.add(name);

@@ -46,7 +46,7 @@ On a phone or in a different browser, type the game code shown at the top of the
 
 ## Random games
 
-Every new game deals a random board from `questions.js`: four D&D categories, one New Year's category and one general fantasy category. Each clue is picked at random for its value, and so is the final boss. The browser remembers what it has dealt and favors whatever has come up least.
+Every new game deals a random board from `questions.js`: six categories, all about D&D. Each clue is picked at random for its value, and so is the final boss. The browser remembers what it has dealt and favors whatever has come up least.
 
 ## Change the questions
 
