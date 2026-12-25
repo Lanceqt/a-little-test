@@ -118,6 +118,7 @@ function startGame(names) {
   };
   save();
   render();
+  Sounds.play("start");
 }
 
 /* ---------- Board ---------- */
@@ -237,6 +238,7 @@ function openBuzzers() {
   if (!state.room || !["closed", "buzzed"].includes(phoneMode())) return;
   stopTimer();
   setBuzz(true);
+  Sounds.play("open");
   syncPhones();
   redrawClue?.();
 }
@@ -245,7 +247,7 @@ Buzzers.onBuzz = (player, round) => {
   if (phoneMode() !== "open" || round !== buzz.round || missedTeams(state.open).includes(player.team)) return;
   setBuzz(false, player);
   syncPhones();
-  playTone(660, 0.25);
+  Sounds.play("buzz", player.team);
   redrawClue?.();
   startTimer(ANSWER_SECONDS);
 };
@@ -314,48 +316,45 @@ function show(shortcuts, ...children) {
   if (!dialog.open) dialog.showModal();
 }
 function topBar(title) {
-  return el("div", { className: "clue-top" }, el("span", { textContent: title }), button("Back to board", () => dialog.close()));
+  return el("div", { className: "clue-top" }, el("span", { textContent: title }),
+    el("div", { className: "actions" }, soundButton(), button("Back to board", () => dialog.close())));
+}
+
+const soundLabel = () => `Sound: ${Sounds.isMuted() ? "off" : "on"}`;
+const soundButton = () => button(soundLabel(), toggleSound, "sound");
+function toggleSound() {
+  Sounds.toggle();
+  for (const b of document.querySelectorAll(".sound")) b.textContent = soundLabel();
 }
 
 function startTimer(seconds) {
   stopTimer();
   const bar = body.querySelector(".timer");
-  bar.classList.remove("done");
+  bar.classList.remove("done", "low");
+  Sounds.startClock(seconds);
   const end = performance.now() + seconds * 1000;
   timer = setInterval(() => {
     const left = Math.max(0, end - performance.now());
     bar.firstChild.style.transform = `scaleX(${left / (seconds * 1000)})`;
+    bar.classList.toggle("low", left <= (seconds >= 30 ? 10000 : 5000));
     if (left === 0) {
       stopTimer();
       bar.classList.add("done");
-      playTone(160, 0.6);
+      Sounds.play("timeUp");
     }
   }, 50);
 }
 function stopTimer() {
   clearInterval(timer);
   timer = null;
+  Sounds.stopClock();
 }
 function timerBar() {
   return el("div", { className: "timer" }, el("i"));
 }
-function playTone(frequency, seconds) {
-  try {
-    const audio = new AudioContext();
-    const tone = audio.createOscillator();
-    const volume = audio.createGain();
-    tone.type = "square";
-    tone.frequency.value = frequency;
-    volume.gain.value = 0.12;
-    tone.connect(volume).connect(audio.destination);
-    tone.start();
-    tone.stop(audio.currentTime + seconds);
-    tone.onended = () => audio.close();
-  } catch {
-    // The screen shows the same thing, so sound is optional.
-  }
+function playMark(value) {
+  if (value) Sounds.play(value > 0 ? "right" : "wrong");
 }
-
 function markCard(name, current, onMark, extra) {
   const make = (text, value, className) => {
     const b = button(text, () => onMark(current === value ? 0 : value), className);
@@ -377,8 +376,13 @@ function clueText(text) {
 
 function openClue(key) {
   setOpen(key);
-  if (key === state.crit && !isPlayed(key)) openCrit(key);
-  else openQuestion(key, state.results[key] || { marks: {} });
+  if (key === state.crit && !isPlayed(key)) {
+    Sounds.play("natural20");
+    openCrit(key);
+  } else {
+    if (!isPlayed(key)) Sounds.play("clue");
+    openQuestion(key, state.results[key] || { marks: {} });
+  }
 }
 
 function openCrit(key) {
@@ -387,6 +391,7 @@ function openCrit(key) {
   const input = el("input", { type: "number", min: 0, max: cap, step: 1, value: valueOf(key), required: true });
   const form = el("form", { className: "clue-main", onsubmit(event) {
     event.preventDefault();
+    Sounds.play("clue");
     openQuestion(key, { marks: {}, wager: cleanWager(input.value, cap), team: picker });
   } });
   const die = el("div");
@@ -421,12 +426,14 @@ function openQuestion(key, result) {
     if (result.revealed) return;
     stopTimer();
     result.revealed = true;
+    Sounds.play("reveal");
     setBuzz(false);
     commit();
     draw();
   };
   const mark = (team, value) => {
     if (!players.includes(team)) return;
+    playMark(value);
     if (value) result.marks[team] = value;
     else delete result.marks[team];
     if (value > 0) {
@@ -479,7 +486,7 @@ function openQuestion(key, result) {
       ...(result.revealed ? [] : [timerBar()]),
       el("div", { className: "marks" }, ...players.map((team) =>
         markCard(state.teams[team], result.marks[team], (value) => mark(team, value)))),
-      el("p", { className: "keys", textContent: `${phones ? "B buzzers, " : ""}T timer, R reveal, 1 to 6 right, Shift + 1 to 6 wrong, Esc back` }),
+      el("p", { className: "keys", textContent: `${phones ? "B buzzers, " : ""}T timer, R reveal, M sound, 1 to 6 right, Shift + 1 to 6 wrong, Esc back` }),
     );
   }
   redrawClue = draw;
@@ -492,8 +499,9 @@ function openFinal() {
   setOpen("final");
   const final = state.final;
   const boss = state.board.final;
-  const go = (step) => () => {
+  const go = (step, sound) => () => {
     stopTimer();
+    if (sound) Sounds.play(sound);
     final.step = step;
     save();
     openFinal();
@@ -505,21 +513,21 @@ function openFinal() {
     main.append(
       el("p", { className: "clue-text", textContent: boss.category }),
       el("p", { className: "sub", textContent: `Write your wager on paper. You can bet everything you have, or up to ${gp(MIN_WAGER_CAP)} if you have less than that.` }),
-      button("Show the clue", go("clue"), "primary big"),
+      button("Show the clue", go("clue", "clue"), "primary big"),
     );
     show({}, top, main);
   } else if (final.step === "clue") {
     main.append(
       clueText(boss.clue),
       el("p", { className: "sub", textContent: "Write your answer on paper." }),
-      el("div", { className: "actions" }, button("Start timer", () => startTimer(FINAL_SECONDS), "big"), button("Reveal answer", go("answer"), "primary big")),
+      el("div", { className: "actions" }, button("Start timer", () => startTimer(FINAL_SECONDS), "big"), button("Reveal answer", go("answer", "reveal"), "primary big")),
     );
-    show({ t: () => startTimer(FINAL_SECONDS), r: go("answer") }, top, main, timerBar());
+    show({ t: () => startTimer(FINAL_SECONDS), r: go("answer", "reveal") }, top, main, timerBar());
   } else if (final.step === "answer") {
     main.append(
       clueText(boss.clue),
       el("p", { className: "answer", textContent: boss.answer }),
-      button("Crown the winner", go("winner"), "primary big"),
+      button("Crown the winner", go("winner", "winner"), "primary big"),
     );
     const cards = state.teams.map((name, i) => {
       const cap = wagerCap(boardScore(i));
@@ -534,6 +542,7 @@ function openFinal() {
       });
       return markCard(`${name}, ${gp(boardScore(i))}`, final.marks[i], (value) => {
         final.marks[i] = value;
+        playMark(value);
         save();
         renderScores();
         openFinal();
@@ -577,7 +586,11 @@ $("setup-form").onsubmit = (event) => {
   startGame([...$("team-inputs").querySelectorAll("input")].map((input, i) => input.value.trim() || DEFAULT_TEAMS[i]));
 };
 $("invite-btn").onclick = openInvite;
-$("final-btn").onclick = openFinal;
+$("final-btn").onclick = () => {
+  if (state.final.step === "category") Sounds.play("boss");
+  openFinal();
+};
+$("sound-btn").onclick = toggleSound;
 $("new-btn").onclick = () => {
   if (!confirm("Start a new game? This clears all scores.")) return;
   Buzzers.stop();
@@ -595,7 +608,9 @@ dialog.addEventListener("close", () => {
   renderScores();
 });
 document.addEventListener("keydown", (event) => {
-  if (!dialog.open || event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.target.matches("input")) return;
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.target.matches("input")) return;
+  if (event.key.toLowerCase() === "m") toggleSound();
+  if (!dialog.open) return;
   const digit = /^(?:Digit|Numpad)([1-6])$/.exec(event.code);
   const action = keys[digit ? `${event.shiftKey ? "shift+" : ""}${digit[1]}` : event.key.toLowerCase()];
   if (action) {
@@ -604,6 +619,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+$("sound-btn").textContent = soundLabel();
 if (state?.room) Buzzers.start(state.room);
 if (state) setOpen(null);
 render();

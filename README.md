@@ -22,9 +22,14 @@ Progress is saved in the browser, so refreshing is safe.
 | B | Open the phone buzzers |
 | T | Start the timer |
 | R | Reveal the answer |
+| M | Turn sound on or off |
 | 1 to 6 | Mark that team right |
 | Shift + 1 to 6 | Mark that team wrong |
 | Esc | Back to the board |
+
+## Sound
+
+The board plays a ticking clock, buzzers, fanfares and music for the final boss, so connect it to good speakers. Click **Sound** or press M to turn it off. Phones stay silent.
 
 ## Phone buzzers
 

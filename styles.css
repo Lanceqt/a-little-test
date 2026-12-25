@@ -112,6 +112,7 @@ dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; paddin
 .big { font-size: 1.3rem; }
 .timer { height: 14px; border: 3px solid var(--ink); background: #fff; }
 .timer i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+.timer.low i { background: var(--bad); }
 .timer.done { background: var(--bad); }
 .marks { display: flex; flex-wrap: wrap; gap: 10px; }
 .mark { flex: 1 1 165px; display: grid; gap: 6px; padding: 10px; background: #fff; border: 3px solid var(--ink); }
