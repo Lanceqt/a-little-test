@@ -2,6 +2,8 @@
 
 # Dungeon Jeopardy
 
+**[Play it here](https://lanceqt.github.io/a-little-test/)**
+
 A Dungeons & Dragons Jeopardy board for New Year's Eve. It is plain HTML, CSS and JavaScript with no build step, and it works offline apart from the phone buzzers.
 
 ## Play
