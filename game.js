@@ -1,6 +1,7 @@
 "use strict";
 
 const SAVE_KEY = "dungeon-jeopardy";
+const NEXT_KEY = "dungeon-jeopardy-next";
 const ANSWER_SECONDS = 15;
 const FINAL_SECONDS = 60;
 const MIN_WAGER_CAP = 500; // Teams with less than this can still bet up to it.
@@ -15,7 +16,8 @@ const body = $("dialog-body");
 // so changing a mark always corrects the score.
 let state = load();
 let timer = null; // { sweep, waits } while a countdown runs.
-let codeWait = null; // Set while the game code is showing.
+let codeWait = null; // Set while a copy button shows its result.
+let nextGame = null; // The code for the game about to start.
 let keys = {}; // Keyboard shortcuts for the open dialog.
 let buzz = { round: 0, open: false, winner: null };
 let redrawClue = null; // Set while a clue is on screen.
@@ -106,7 +108,9 @@ function startGame(names) {
     const roll = 1 + randomInt(20);
     if (!rolls.includes(roll)) rolls.push(roll);
   }
-  const { code, board } = dealFreshGame();
+  const code = nextCode();
+  const board = dealGame(code);
+  clearNextCode();
   state = {
     session: code,
     board, // Kept with the game, so editing questions.js never changes one in progress.
@@ -127,12 +131,12 @@ function startGame(names) {
 function render() {
   $("setup").hidden = Boolean(state);
   $("game").hidden = $("game-actions").hidden = $("game-code").hidden = !state;
+  resetCodeButtons();
   if (!state) {
     $("team-inputs").replaceChildren();
     for (let i = 0; i < 3; i++) addTeamInput();
     return;
   }
-  hideCode();
   renderBoard();
   renderScores();
 }
@@ -191,17 +195,55 @@ function renderScores() {
   }));
 }
 
-// The code unlocks every answer and players can see this screen, so it only
-// shows for a moment when the host asks for it.
-function hideCode() {
+// The next game is dealt as soon as its code is needed, so the host can copy the
+// code before the game starts. It is saved, so a refresh can't change the game.
+function nextCode() {
+  if (nextGame) return nextGame;
+  try {
+    nextGame = localStorage.getItem(NEXT_KEY);
+  } catch {
+    // Without saving, the code still works until the page is refreshed.
+  }
+  if (!isGameCode(nextGame || "")) {
+    nextGame = dealFreshGame().code;
+    try {
+      localStorage.setItem(NEXT_KEY, nextGame);
+    } catch {
+      // Same as above.
+    }
+  }
+  return nextGame;
+}
+function clearNextCode() {
+  nextGame = null;
+  try {
+    localStorage.removeItem(NEXT_KEY);
+  } catch {
+    // Nothing was saved.
+  }
+}
+
+// The code unlocks every answer and players can see this screen, so it is copied
+// without being shown. It only appears if the browser blocks copying.
+function resetCodeButtons() {
   clearTimeout(codeWait);
   codeWait = null;
-  $("game-code").textContent = "Show game code";
+  for (const b of document.querySelectorAll(".copy-code")) b.textContent = "Copy game code";
 }
-function toggleCode() {
-  if (codeWait) return hideCode();
-  $("game-code").textContent = `Game code: ${state.session}`;
-  codeWait = setTimeout(hideCode, 15000);
+async function copyCode(event) {
+  const b = event.currentTarget;
+  const code = state ? state.session : nextCode();
+  let text = "Game code copied";
+  let seconds = 3;
+  try {
+    await navigator.clipboard.writeText(code);
+  } catch {
+    text = `Game code: ${code}`;
+    seconds = 15;
+  }
+  resetCodeButtons();
+  b.textContent = text;
+  codeWait = setTimeout(resetCodeButtons, seconds * 1000);
 }
 
 /* ---------- Dialog ---------- */
@@ -628,7 +670,7 @@ $("final-btn").onclick = () => {
   openFinal();
 };
 $("sound-btn").onclick = toggleSound;
-$("game-code").onclick = toggleCode;
+for (const b of document.querySelectorAll(".copy-code")) b.onclick = copyCode;
 $("new-btn").onclick = () => {
   if (!confirm("Start a new game? This clears all scores.")) return;
   Buzzers.stop();

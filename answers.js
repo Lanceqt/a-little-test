@@ -130,7 +130,7 @@ $("code-form").onsubmit = (event) => {
   event.preventDefault();
   const code = $("code-input").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!isGameCode(code)) {
-    $("code-error").textContent = "That code isn't right. Click “Show game code” on the board to check it.";
+    $("code-error").textContent = "That code isn't right. Click “Copy game code” on the board and try again.";
     return;
   }
   $("code-error").textContent = "";

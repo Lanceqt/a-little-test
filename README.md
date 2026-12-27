@@ -49,7 +49,7 @@ Open `answers.html` to see every answer. Keep it off the shared screen.
 
 In the same browser as the board, in its own window, it follows the game: it shows the current clue, its answer, and which teams can still answer.
 
-On a phone or in a different browser, click **Show game code** on the board and type the code. It hides again after 15 seconds, because anyone who has it can see every answer, so show it when players aren't looking. Then tap a clue on the mini board to see its answer.
+On a phone or in a different browser, click **Copy game code** on the setup screen or the board, send it to that device and paste it in. The code isn't shown on screen, because anyone who has it can see every answer. If the browser blocks copying, it appears for 15 seconds instead. Then tap a clue on the mini board to see its answer.
 
 ## Random games
 

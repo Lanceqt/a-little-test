@@ -66,11 +66,13 @@ body:has(#setup:not([hidden])) .top::after {
 .team-row input { flex: 1; min-width: 0; }
 input { padding: .4em .5em; border: 2px solid var(--ink); border-radius: 3px; background: #fffaf0; }
 #team-inputs input { padding: .15em .1em 0; border-width: 0 0 2px; border-radius: 0; background: none; font: 2rem/1.15 var(--hand); }
-#team-inputs button, #add-team { padding: .3em 0; border: 0; font-weight: 500; font-style: italic; text-decoration: underline; text-underline-offset: .2em; }
-#team-inputs button:hover, #add-team:hover { background: none; color: var(--red); }
+#team-inputs button, #add-team, .host-links button { padding: .3em 0; border: 0; font-weight: 500; font-style: italic; text-decoration: underline; text-underline-offset: .2em; }
+#team-inputs button:hover, #add-team:hover, .host-links button:hover { background: none; color: var(--red); }
 #add-team { justify-self: start; width: auto; }
 #setup-form .primary { font-size: 1.35rem; padding: .55em; }
-#setup-form a { color: inherit; font-style: italic; }
+#setup-form a { color: inherit; font-style: italic; text-underline-offset: .2em; }
+.host-links { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; }
+.host-links button { padding: 0; }
 
 /* Board: one printed chart, scratched off room by room */
 #game { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 28px 18px; min-width: 0; }

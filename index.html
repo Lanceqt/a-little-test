@@ -8,13 +8,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dungeon Jeopardy</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <header class="top">
   <h1>Dungeon Jeopardy</h1>
   <p id="countdown"></p>
-  <button id="game-code" type="button" hidden>Show game code</button>
+  <button id="game-code" class="copy-code" type="button" hidden>Copy game code</button>
   <div id="game-actions" hidden>
     <button id="sound-btn" class="sound" type="button">Sound: on</button>
     <button id="invite-btn" type="button">Phone buzzers</button>
@@ -29,7 +29,10 @@
     <div id="team-inputs"></div>
     <button id="add-team" type="button">Add a team</button>
     <button type="submit" class="primary">Roll initiative</button>
-    <a href="answers.html" target="_blank">Open the host answers in a new tab</a>
+    <div class="host-links">
+      <a href="answers.html" target="_blank">Open the host answers in a new tab</a>
+      <button class="copy-code" type="button">Copy game code</button>
+    </div>
   </form>
 </main>
 
@@ -41,11 +44,11 @@
 
 <dialog id="dialog" tabindex="-1" aria-label="Clue"><div id="dialog-body"></div></dialog>
 
-<script src="questions.js?v=8"></script>
-<script src="deck.js?v=8"></script>
-<script src="relay.js?v=8"></script>
-<script src="buzzers.js?v=8"></script>
-<script src="sounds.js?v=8"></script>
-<script src="game.js?v=8"></script>
+<script src="questions.js?v=9"></script>
+<script src="deck.js?v=9"></script>
+<script src="relay.js?v=9"></script>
+<script src="buzzers.js?v=9"></script>
+<script src="sounds.js?v=9"></script>
+<script src="game.js?v=9"></script>
 </body>
 </html>
