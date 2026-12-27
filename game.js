@@ -148,11 +148,12 @@ function renderBoard() {
       const tile = button(String(valueOf(key)), () => openClue(key), "tile");
       tile.dataset.key = key;
       if (r === 0) tile.classList.add("first");
-      if ((c * 2 + r) % 3 === 0 && c < categories.length - 1) tile.classList.add("east");
       if (played) {
         const winner = Object.entries(state.results[key].marks).find(([, mark]) => mark > 0);
         tile.classList.add("played");
-        tile.textContent = winner ? state.teams[winner[0]] : "No one";
+        tile.classList.toggle("missed", !winner);
+        tile.dataset.value = valueOf(key); // Still shows faintly under the scratches.
+        tile.replaceChildren(el("span", { textContent: winner ? state.teams[winner[0]] : "No one" }));
       } else {
         left++;
       }
@@ -347,7 +348,10 @@ function show(shortcuts, ...children) {
   keys = shortcuts;
   body.className = "room";
   body.replaceChildren(...children);
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+    dialog.focus(); // Otherwise the sound button gets a focus ring on every clue.
+  }
 }
 function topBar(title) {
   return el("div", { className: "clue-top" }, el("span", { textContent: title }),
@@ -431,14 +435,10 @@ function openCrit(key) {
     Sounds.play("clue");
     openQuestion(key, { marks: {}, wager: cleanWager(input.value, cap), team: picker });
   } });
-  const die = el("div");
-  die.innerHTML = `<svg class="d20" viewBox="0 0 100 100" role="img" aria-label="A d20 showing 20">
-    <g fill="#ffd043" stroke="#0b3558" stroke-width="2.5" stroke-linejoin="round">
-    <path d="M50 3 91 26v48L50 97 9 74V26Z"/><path d="M50 3 22 68h56ZM9 26l13 42M91 26 78 68M9 74l13-6 28 29 28-29 13 6" /></g>
-    <text x="50" y="58" text-anchor="middle" font-size="22" font-weight="700" fill="#0b3558">20</text></svg>`;
+  const die = el("img", { className: "d20", src: "assets/d20.svg", alt: "A d20 showing 20" });
   form.append(
     die,
-    el("p", { className: "clue-text", textContent: "Natural 20!" }),
+    el("p", { className: "clue-text title", textContent: "Natural 20!" }),
     el("p", { className: "sub", textContent: `Only ${state.teams[picker]} can answer. Wager up to ${gp(cap)}.` }),
     el("label", { className: "sub" }, "Wager ", input),
     el("button", { className: "primary big", textContent: "Show the clue" }),
@@ -548,7 +548,7 @@ function openFinal() {
 
   if (final.step === "category") {
     main.append(
-      el("p", { className: "clue-text", textContent: boss.category }),
+      el("p", { className: "clue-text title", textContent: boss.category }),
       el("p", { className: "sub", textContent: `Write your wager on paper. You can bet everything you have, or up to ${gp(MIN_WAGER_CAP)} if you have less than that.` }),
       button("Show the clue", go("clue", "clue"), "primary big"),
     );
@@ -590,7 +590,7 @@ function openFinal() {
     const ranked = state.teams.map((name, i) => ({ name, total: score(i) })).sort((a, b) => b.total - a.total);
     const winners = ranked.filter((t) => t.total === ranked[0].total).map((t) => t.name);
     main.append(
-      el("p", { className: "clue-text", textContent: winners.length > 1 ? `${winners.join(" and ")} share the hoard!` : `The hoard goes to ${winners[0]}!` }),
+      el("p", { className: "clue-text title", textContent: winners.length > 1 ? `${winners.join(" and ")} share the hoard!` : `The hoard goes to ${winners[0]}!` }),
       el("ol", { className: "standings" }, ...ranked.map((t) => el("li", {}, el("span", { textContent: t.name }), el("b", { textContent: gp(t.total) })))),
       button("Fix the final scores", go("answer")),
     );
